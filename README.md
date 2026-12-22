@@ -23,4 +23,3 @@ Push to main to run tests and publish latest, version and SHA image tags. Increm
 The app is intended for a trusted network. Use HTTPS for PWA installation and camera scanning. There is no built-in login.
 
 The bundled Flexi IBM VGA True font is by VileR and is distributed under CC BY-SA 4.0. See static/Flexi-LICENSE.TXT. ZXing license is included in static/ZXING-LICENSE.
-

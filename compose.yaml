@@ -1,0 +1,9 @@
+services:
+  scan-listings:
+    image: ghcr.io/kvip60/scan-listings:latest
+    container_name: scan-listings
+    ports:
+      - "10.10.1.4:8095:8080"
+    volumes:
+      - /mnt/user/appdata/scan-listings/data:/data
+    restart: unless-stopped
