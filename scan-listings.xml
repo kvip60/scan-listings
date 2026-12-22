@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Container version="2">
+  <Name>scan-listings</Name>
+  <Repository>ghcr.io/kvip60/scan-listings:latest</Repository>
+  <Registry>https://github.com/kvip60/scan-listings/pkgs/container/scan-listings</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Project>https://github.com/kvip60/scan-listings</Project>
+  <Support>https://github.com/kvip60/scan-listings/issues</Support>
+  <Overview>Weekly computer listing preparation. Persistent SQLite data and PWA support.</Overview>
+  <Category>Tools:Utilities</Category>
+  <WebUI>https://listings.wcpnetwork.org/</WebUI>
+  <Icon>https://listings.wcpnetwork.org/static/icon-192.png</Icon>
+  <ExtraParams>--restart unless-stopped -p 10.10.1.4:8095:8080</ExtraParams>
+  <PostArgs/>
+  <Config Name="Database storage" Target="/data" Default="/mnt/user/appdata/scan-listings/data" Mode="rw" Type="Path" Display="always" Required="true" Mask="false" Description="Persistent SQLite database, drafts and templates.">/mnt/user/appdata/scan-listings/data</Config>
+</Container>
