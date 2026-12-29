@@ -86,7 +86,7 @@ class ScanListingsTests(unittest.TestCase):
             for scan,flag in ((laptop,"1"),(desktop,"1"),(regular,"0")):
                 app.save_structured(c,{"p_scan":scan,"p_price":"499.99","p_Manufacturer":"Test",
                                        "p_Model":scan,"p_description":"Test computer","p_manual":"1",
-                                       "p_is_gaming_computer":flag})
+                                       "p_is_gaming_computer":flag},"p_")
             c.execute("INSERT OR REPLACE INTO drafts(category,scans) VALUES(?,?)",
                       ("Refurbished Laptops",__import__("json").dumps([laptop,regular])))
             c.execute("INSERT OR REPLACE INTO drafts(category,scans) VALUES(?,?)",
