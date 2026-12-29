@@ -1,7 +1,7 @@
 let scannerReader=null, scannerActive=false, scannerPaused=false, scanTarget=null, installPrompt=null;
 let cameraStream=null, scanTimer=null, cameraGeneration=0, nativeDetector=null, cameraDevices=[], cameraIndex=-1;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;let b=document.getElementById("install-app");if(b)b.hidden=false});
-async function installApp(){if(installPrompt){await installPrompt.prompt();installPrompt=null;document.getElementById("install-app").hidden=true}}
+async function installApp(){if(installPrompt){await installPrompt.prompt();installPrompt=null;let b=document.getElementById("install-app");if(b)b.hidden=true}}
 function stopScanner(){
   scannerActive=false;cameraGeneration++;clearTimeout(scanTimer);
   if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null}
@@ -109,8 +109,13 @@ async function scanPhoto(file){
 }
 function initMobile(){
   if("serviceWorker" in navigator&&window.isSecureContext)navigator.serviceWorker.register("/sw.js").then(r=>r.update()).catch(()=>{});
-  let nav=document.querySelector("nav");
-  if(nav){let b=document.createElement("button");b.id="install-app";b.hidden=true;b.textContent="Install app";b.onclick=installApp;nav.appendChild(b)}
+  let actions=document.querySelector(".header-actions");
+  if(actions){
+    let b=document.createElement("button");b.id="install-app";b.className="header-install";
+    b.type="button";b.hidden=!installPrompt;b.textContent="Install App";b.onclick=installApp;
+    let themeButton=document.getElementById("theme-toggle");
+    if(themeButton)actions.insertBefore(b,themeButton);else actions.appendChild(b);
+  }
   let dialog=document.createElement("dialog");dialog.id="camera-dialog";
   dialog.innerHTML='<h2>Scan a code</h2><div class="camera-frame"><video id="scan-video" autoplay muted playsinline></video><div class="scan-guide"></div></div><p id="scan-status" aria-live="polite"></p><div class="camera-controls"><button id="scan-torch" hidden>Torch off</button><button id="scan-switch" hidden>Switch camera</button><input id="scan-zoom" aria-label="Camera zoom" type="range" hidden><label class="photo-button">Scan photo<input id="scan-photo" type="file" accept="image/*" capture="environment" hidden></label><button id="scan-next" hidden>Scan next</button><button id="scan-close">Done</button></div>';
   document.body.appendChild(dialog);
@@ -122,7 +127,7 @@ function initMobile(){
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&dialog.open)closeScanner()});
   document.querySelectorAll('textarea[name^="scans_"]').forEach(box=>{
     box.id=box.name;
-    let b=document.createElement("button");b.type="button";b.textContent="Scan with camera";b.onclick=()=>openScanner(box.id);box.insertAdjacentElement("afterend",b);
+    let b=document.createElement("button");b.type="button";b.className="scan-camera-button";b.textContent="Scan with camera";b.onclick=()=>openScanner(box.id);box.insertAdjacentElement("afterend",b);
   });
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initMobile);else initMobile();
