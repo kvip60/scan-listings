@@ -538,7 +538,9 @@ def save_structured(c,d,prefix="",original=""):
     c.execute("INSERT INTO products(scan,price,description,fields,created_at) VALUES(?,?,?,?,?) ON CONFLICT(scan) DO UPDATE SET price=excluded.price,description=excluded.description,fields=excluded.fields",(scan,cents(d.get(prefix+"price","")),desc,json.dumps(f),datetime.now().isoformat(timespec="seconds")))
 def enhanced_product(c,scan,cat):
     p=c.execute("SELECT * FROM products WHERE scan=?",(scan,)).fetchone() if scan else None
-    f=legacy_fields(json.loads(p["fields"]),scan) if p else inferred(scan)
+    raw_fields=json.loads(p["fields"]) if p else {}
+    f=legacy_fields(raw_fields,scan) if p else inferred(scan)
+    f["IsGamingComputer"]=bool(raw_fields.get("IsGamingComputer",False))
     if p:
         parsed=description_fields(p["description"])
         for k in FIELDS:
