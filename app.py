@@ -9,6 +9,7 @@ ROOT=Path(os.environ.get("DATA_DIR",Path(__file__).parent/"data"))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/"listings.sqlite"
 CATS=["Refurbished Laptops","New/Open Box Laptops","Refurbished Desktops","New/Open Box Desktops","Gaming Computers"]
+GAMING_SOURCE_CATEGORIES=("Refurbished Laptops","New/Open Box Laptops","Refurbished Desktops","New/Open Box Desktops")
 FOOT="""Please feel free to contact us to reserve your order ahead of time!
 Call 905-734-6500
 
@@ -59,6 +60,18 @@ def draft(c,cat):
     return json.loads(r[0]) if r else [i["scan"] for i in latest(c,cat)]
 def snapshot(c,cat):
     current=draft(c,cat)
+    if cat=="Gaming Computers":
+        included=set(current)
+        for source_cat in GAMING_SOURCE_CATEGORIES:
+            for scan in draft(c,source_cat):
+                if scan in included: continue
+                product=c.execute("SELECT fields FROM products WHERE scan=?",(scan,)).fetchone()
+                if not product: continue
+                try: product_fields=json.loads(product["fields"] or "{}")
+                except (TypeError,ValueError): product_fields={}
+                if product_fields.get("IsGamingComputer") in (True,1,"1","true","True"):
+                    current.append(scan)
+                    included.add(scan)
     old={i["scan"]:i for i in latest(c,cat)}
     products={r["scan"]:dict(r) for r in c.execute("SELECT * FROM products")}
     items=[]
@@ -71,7 +84,21 @@ def render_listing(c,cat,items,day):
     t=c.execute("SELECT * FROM templates WHERE category=?",(cat,)).fetchone()
     def expand(s):
         return s.replace("{keywords}",t["keywords"]).replace("{lowest_price}",money(min(i["price"] for i in items)) if items else "").replace("{listing_date}",day)
-    return "\n\n".join(x for x in [expand(t["header"]), "\n".join(money(i["price"])+"\t"+normalize_text(i["description"]) for i in items),expand(t["footer"])] if x)
+    def item_lines(group):
+        return "\n".join(money(i["price"])+"\t"+normalize_text(i["description"]) for i in group)
+    if cat=="Gaming Computers":
+        source_by_scan={}
+        for source_cat in GAMING_SOURCE_CATEGORIES:
+            for scan in draft(c,source_cat): source_by_scan.setdefault(scan,source_cat)
+        laptops=[i for i in items if source_by_scan.get(i["scan"],"").endswith("Laptops")]
+        desktops=[i for i in items if i not in laptops]
+        sections=[]
+        if laptops: sections.append("GAMING LAPTOPS\n===================\n"+item_lines(laptops))
+        if desktops: sections.append("GAMING DESKTOPS\n===================\n"+item_lines(desktops))
+        middle="\n\n".join(sections)
+    else:
+        middle=item_lines(items)
+    return "\n\n".join(x for x in [expand(t["header"]),middle,expand(t["footer"])] if x)
 def area(name,val="",n=5): return f'<textarea name="{esc(name)}" rows="{n}">{esc(val)}</textarea>'
 def inp(name,val="",typ="text"): return f'<input type="{typ}" name="{esc(name)}" value="{esc(val)}">'
 def form(action,body,button): return f'<form method="post" action="/"><input type="hidden" name="action" value="{esc(action)}">{body}<button>{esc(button)}</button></form>'
@@ -487,6 +514,8 @@ def field_editor(c,prefix,scan="",fields=None,price="",desc=""):
         body+=f'<label class="check"><input type="checkbox" data-extra="{name}" {checked}> {name}</label>'
     body+=f'<label>Other extras</label><input data-key="ExtraOther" value="{esc(", ".join(x.strip() for x in extras.split(",") if x.strip() and x.strip().lower() not in ("touchscreen","wi-fi")))}"></fieldset>'
     body+=f'<input type="hidden" name="{prefix}Extras" data-key="Extras" value="{esc(extras)}">'
+    gaming_checked="checked" if f.get("IsGamingComputer") else ""
+    body+=f'<label class="check"><input type="checkbox" name="{prefix}is_gaming_computer" value="1" {gaming_checked}> Is a Gaming Computer</label>'
     body+=f'<label class="check"><input type="checkbox" name="{prefix}manual" data-manual {"checked" if desc else ""}> Custom description</label>' 
     body+=f'<label>Full description</label><textarea name="{prefix}description" data-key="description" rows="3" readonly>{esc(desc or description_from(f))}</textarea>'
     if desc: body+='<script type="application/json" class="original-description">'+json.dumps(desc).replace("<","\\u003c")+'</script>'
@@ -501,6 +530,7 @@ def save_structured(c,d,prefix="",original=""):
     if original and scan!=original: raise ValueError("Existing scan codes cannot be renamed.")
     f=clean_fields({k:d.get(prefix+k,"") for k in FIELDS})
     f["Extras"]=normalize_text(d.get(prefix+"Extras",""))
+    f["IsGamingComputer"]=d.get(prefix+"is_gaming_computer")=="1"
     desc=(normalize_text(d.get(prefix+"description","")) if d.get(prefix+"manual") else description_from(f))
     if not desc: raise ValueError("A description is required for "+scan)
     existing=c.execute("SELECT 1 FROM products WHERE scan=?",(scan,)).fetchone()
