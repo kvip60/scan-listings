@@ -124,8 +124,11 @@ def page(c,tab,cat,msg):
     elif tab=="import":
         out.append("<h1>Import CSV or TSV</h1><p>Paste CSV or TSV with headers Scan, Price, Description. Existing scans are updated. Quoted fields may contain commas.</p>"+form("csv",'<label>Choose CSV file</label><input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" onchange="this.files[0].text().then(t=>document.querySelector(\'[name=csv]\').value=t)"><label>Or paste CSV</label>'+area("csv","Scan,Price,Description\n",10),"Import products"))
     return "".join(out)
-def layout(content,msg):
-    links=[("weekly","Weekly scans"),("products","Products"),("templates","Templates"),("history","History"),("import","CSV import"),("backup","Backup")]
+def layout(content,msg,tab="weekly"):
+    publish_mode = tab in ("photos", "publish", "guided", "publishing_history")
+    mode_label = "PUBLISH MODE" if publish_mode else "SCAN MODE"
+    menu_links = [("photos", "Photo Library"), ("publishing_history", "Publishing History"), ("settings#kijiji-defaults", "Kijiji Defaults")] if publish_mode else [("products", "Products"), ("templates", "Templates"), ("history", "History")]
+    header = ('<header class="app-header"><div class="topbar"><div class="mode-area"><strong class="mode-title">' + mode_label + '</strong><div class="mode-switch"><a href="/?tab=weekly" class="' + ('' if publish_mode else 'active') + '">Scan</a><a href="/?tab=publish" class="' + ('active' if publish_mode else '') + '">Publish</a></div></div><div class="header-actions"><button type="button" id="theme-toggle" title="Switch theme" aria-label="Switch theme" onclick="toggleTheme()"></button><a class="settings-link" href="/?tab=settings" title="Settings" aria-label="Settings">&#9881;</a></div></div><nav class="context-nav">' + ''.join('<a href="/?tab=' + k + '">' + v + '</a>' for k,v in menu_links) + '</nav></header>')
     return """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scan Listings</title>
     <link rel="manifest" href="/static/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/static/icon-180.png">
@@ -144,17 +147,32 @@ def layout(content,msg):
     .product-editor{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 14px}
     .product-editor label{margin-top:4px}.product-editor fieldset,.product-editor textarea,.product-editor label:has(+ textarea){grid-column:1/-1}
     .check{display:flex;align-items:center;gap:6px}.check input{width:auto;margin:0}
-    input[type=hidden]{display:none!important}*{box-sizing:border-box}body{font:16px system-ui,sans-serif;margin:0;background:#f3f6fa;color:#17283b}nav{background:#17324d;padding:15px;display:flex;gap:16px;flex-wrap:wrap}nav a{color:white}main{max-width:1000px;margin:auto;padding:20px}section{background:white;border:1px solid #d5deea;border-radius:10px;padding:18px;margin:14px 0}textarea,input:not([type=checkbox]),select{display:block;width:100%;padding:9px;border:1px solid #aab9ca;border-radius:5px;font:inherit;margin:5px 0 12px}textarea{font-family:ui-monospace,monospace;resize:vertical}button{background:#17648a;color:white;border:0;border-radius:6px;padding:10px 16px;cursor:pointer;font:inherit}label{display:block;margin-top:10px}a{color:#125d84}span,.notice{background:#e0edf8;padding:4px 9px;border-radius:5px}.notice{padding:12px}h1,h2{line-height:1.2}pre{white-space:pre-wrap}
+    input[type=hidden]{display:none!important}*{box-sizing:border-box}body{font:16px system-ui,sans-serif;margin:0;min-height:100vh;display:flex;flex-direction:column;background:#f3f6fa;color:#17283b}nav{background:transparent;padding:0;display:flex;gap:16px;flex-wrap:wrap}nav a{color:white}main{width:100%;max-width:1500px;margin:0 auto;padding:20px;flex:1}section{background:white;border:1px solid #d5deea;border-radius:10px;padding:18px;margin:14px 0}textarea,input:not([type=checkbox]),select{display:block;width:100%;padding:9px;border:1px solid #aab9ca;border-radius:5px;font:inherit;margin:5px 0 12px}textarea{font-family:ui-monospace,monospace;resize:vertical}button{background:#17648a;color:white;border:0;border-radius:6px;padding:10px 16px;cursor:pointer;font:inherit}label{display:block;margin-top:10px}a{color:#125d84}span,.notice{background:#e0edf8;padding:4px 9px;border-radius:5px}.notice{padding:12px}h1,h2{line-height:1.2}pre{white-space:pre-wrap}
     
     html[data-theme=dark]{color-scheme:dark}
     html[data-theme=dark] body{background:#111923;color:#e3eaf3}
-    html[data-theme=dark] nav{background:#182b3e}
+    html[data-theme=dark] nav{background:transparent}
     html[data-theme=dark] section{background:#1c2836;border-color:#36475a}
     html[data-theme=dark] textarea,html[data-theme=dark] input:not([type=checkbox]),html[data-theme=dark] select{background:#14202d;color:#e3eaf3;border-color:#506277}
     html[data-theme=dark] a{color:#8dcdf3}
     html[data-theme=dark] button{background:#246c93;color:white}
     html[data-theme=dark] span,html[data-theme=dark] .notice{background:#293e53;color:#e3eaf3}
-    nav button{margin-left:auto;padding:5px 12px}
+    .app-header{position:sticky;top:0;z-index:100;background:#17324d;color:white;padding:10px 20px;box-shadow:0 2px 8px #0002}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:38px}
+    .mode-area,.header-actions,.mode-switch{display:flex;align-items:center;gap:12px}
+    .mode-title{font-size:14px;letter-spacing:.06em;color:#d8e8f5}
+    .mode-switch{gap:2px;padding:3px;border:1px solid #7891a7;border-radius:8px}
+    .mode-switch a{color:#fff;text-decoration:none;padding:5px 12px;border-radius:5px;font-size:14px}
+    .mode-switch a.active{background:#fff;color:#17324d}
+    .header-actions{margin-left:auto}
+    .header-actions button,.settings-link{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;background:transparent;border:1px solid #7891a7;border-radius:7px;color:#fff;text-decoration:none;font-size:21px}
+    .context-nav{margin-top:8px;padding-top:8px;border-top:1px solid #49647d;gap:20px}
+    .context-nav a{font-size:14px;text-decoration:none;padding:3px 0}
+    .context-nav a:hover{text-decoration:underline}
+    .site-footer{width:100%;max-width:1500px;margin:0 auto;padding:12px 20px 18px;text-align:right}
+    .site-footer small{font-size:inherit}
+    html[data-theme=dark] .app-header{background:#182b3e}
+    @media(max-width:600px){.app-header{padding:8px 12px}.topbar{gap:8px}.mode-area{gap:8px}.mode-title{font-size:12px}.mode-switch a{padding:6px 9px}.context-nav{gap:14px;overflow-x:auto;white-space:nowrap}.site-footer{padding:10px 12px;text-align:right}}
     dialog{max-width:min(95vw,520px);border:1px solid #506277;border-radius:10px;background:#1c2836;color:#e3eaf3}
     [hidden]{display:none!important}
     dialog video{width:100%;max-height:55vh;display:block}
@@ -164,8 +182,8 @@ def layout(content,msg):
     .camera-controls input[type=range]{width:120px}
     .photo-button{background:#17648a;color:white;padding:10px 16px;border-radius:6px;cursor:pointer;margin:0}
     @media(max-width:600px){main{padding:12px}nav{gap:10px;padding:12px}section{padding:12px}button{min-height:42px}textarea{font-size:16px}}
-    </style></head><body><nav>"""+''.join(f'<a href="/?tab={k}">{v}</a>' for k,v in links)+'<button type="button" id="theme-toggle" onclick="toggleTheme()"></button></nav><main>'+(f'<p class="notice">{esc(msg)}</p>' if msg else "")+content+"""<footer><small>Font: <a href="https://int10h.org/oldschool-pc-fonts/">The Ultimate Oldschool PC Font Pack</a> · <a href="/static/Flexi-LICENSE.TXT">CC BY-SA 4.0 license</a></small></footer></main><script>
-    function updateThemeButton(){let b=document.getElementById("theme-toggle");if(b){let dark=document.documentElement.dataset.theme==="dark";b.textContent=dark?"Light mode":"Dark mode";b.setAttribute("aria-pressed",String(dark))}}
+    </style></head><body>"""+header+"<main>"+(f'<p class="notice">{esc(msg)}</p>' if msg else "")+content+"""</main><footer class="site-footer"><small>Font: <a href="https://int10h.org/oldschool-pc-fonts/">The Ultimate Oldschool PC Font Pack</a> · <a href="/static/Flexi-LICENSE.TXT">CC BY-SA 4.0 license</a></small></footer><script>
+    function updateThemeButton(){let b=document.getElementById("theme-toggle");if(b){let dark=document.documentElement.dataset.theme==="dark";b.textContent=dark?"☀":"☾";b.title=dark?"Switch to light mode":"Switch to dark mode";b.setAttribute("aria-label",b.title);b.setAttribute("aria-pressed",String(dark))}}
     function toggleTheme(){let t=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=t;try{localStorage.setItem("scan-theme",t)}catch(e){}updateThemeButton()}
     updateThemeButton();
     async function copyPreview(){let t=document.getElementById('preview');try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand('copy')}}
@@ -323,7 +341,7 @@ class Handler(BaseHTTPRequestHandler):
                         if tab=="review" and not cat: raise ValueError("Select a category first.")
                         content=page(c,tab,cat,q.get("msg",""))
                     else: raise ValueError("Unknown page.")
-                self.send(200,secured(layout(content,q.get("msg",""))).encode())
+                self.send(200,secured(layout(content,q.get("msg",""),tab)).encode())
             except Exception as e: self.send(400,layout("<h1>Unable to open page</h1><p>"+esc(e)+"</p>","").encode())
     def do_POST(self):
         with LOCK:
