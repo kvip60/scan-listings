@@ -108,5 +108,11 @@ class ScanListingsTests(unittest.TestCase):
         html=app.field_editor(None,"p_",fields={"IsGamingComputer":True})
         self.assertIn("Is a Gaming Computer",html)
         self.assertIn('name="p_is_gaming_computer"',html)
+        with app.closing(app.connect()) as c, c:
+            scan="TEST-GAMING-EDIT-001"
+            app.save_structured(c,{"p_scan":scan,"p_price":"499.99","p_description":"Gaming computer",
+                                   "p_manual":"1","p_is_gaming_computer":"1"})
+            edit_html=app.enhanced_product(c,scan,"Refurbished Laptops")
+            self.assertIn('name="p_is_gaming_computer" value="1" checked',edit_html)
 
 if __name__=="__main__": unittest.main()
