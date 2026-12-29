@@ -51,6 +51,7 @@ def install(app):
     original_get = app.Handler.do_GET
     original_post = app.Handler.do_POST
     original_layout = app.layout
+    original_page = app.page
 
     app.PHOTOS_DIR = Path(os.environ.get("PHOTOS_DIR", str(app.ROOT / "photos")))
     app.PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
@@ -321,11 +322,11 @@ def install(app):
             raise ValueError("Select a valid condition.")
         lowest = min(i["price"] for i in items)
         title_template = cfg.get("title_template", "{category} Computers for Sale")
-        title = title_template.replace("{category}", cat).replace("{date}", day).replace("{lowest_price}", app.money(lowest))
+        title = d.get("title", "").strip() or title_template.replace("{category}", cat).replace("{date}", day).replace("{lowest_price}", app.money(lowest))
         title = title.strip()
         if not title:
             raise ValueError("Ad title cannot be empty.")
-        tags = d.get("tags", cfg.get("tags", ""))
+        tags = d.get("tags", cfg.get("tags", "")).strip()
         selected_ids = []
         for raw in d.get("photo_ids", []):
             if str(raw).isdigit():
@@ -381,7 +382,7 @@ def install(app):
             if not c.execute("SELECT 1 FROM listings WHERE id=?", (listing_id,)).fetchone():
                 raise ValueError("Advertisement snapshot not found.")
             url = d.get("kijiji_url", "").strip()
-            if url and (urlparse(url).scheme != "https" or not urlparse(url).netloc.endswith("kijiji.ca")):
+            if url and (urlparse(url).scheme != "https" or not ((urlparse(url).hostname or "").lower() == "kijiji.ca" or (urlparse(url).hostname or "").lower().endswith(".kijiji.ca"))):
                 raise ValueError("Enter a valid HTTPS Kijiji listing URL.")
             checklist = {key: d.get("check_" + key) == "1" for key, _ in CHECKLIST}
             status = "published" if url else "in_progress" if any(checklist.values()) else "ready"
@@ -395,6 +396,34 @@ def install(app):
                  now if url else "", now))
             return "/?tab=guided&id=" + str(listing_id) + "&msg=" + quote("Publishing progress saved.")
         return original_mutate(c, d)
+
+
+    def page(c, tab, cat, msg):
+        content = original_page(c, tab, cat, msg)
+        if tab != "review" or not cat:
+            return content
+        cfg = category_defaults(c, cat)
+        photos = get_photos(c, cat)
+        controls = ['<label>Condition</label><select name="condition">']
+        for value in CONDITIONS:
+            controls.append('<option' + (' selected' if value == cfg.get("condition", "Used - Good") else '') + '>' + value + '</option>')
+        controls.append('</select>')
+        title_default = cfg.get("title_template", "{category} Computers for Sale")
+        title_default = title_default.replace("{category}", cat).replace("{date}", date.today().isoformat())
+        controls.append('<label>Ad title</label><input name="title" value="' + app.esc(title_default) + '">')
+        controls.append('<label>Tags</label><input name="tags" value="' + app.esc(cfg.get("tags", "")) + '">')
+        controls.append('<h3>Photos for this advertisement</h3>')
+        if photos:
+            controls.append('<div class="photo-grid">')
+            for photo in photos:
+                controls.append('<label class="photo-card"><input type="checkbox" name="photo_ids" value="' + str(photo["id"]) + '" checked><img src="/photos/' + quote(photo["filename"]) + '" alt="' + app.esc(photo["original_name"]) + '"><small>' + app.esc(photo["original_name"]) + '</small></label>')
+            controls.append('</div>')
+        else:
+            controls.append('<p>No photos assigned. Add them in the Photo Library.</p>')
+        content = content.replace('value="publish"', 'value="generate_ad"')
+        marker = '<button>Save dated listing</button>'
+        content = content.replace(marker, ''.join(controls) + marker.replace('Save dated listing', 'Approve and save advertisement'))
+        return content
 
     def new_layout(content, msg):
         base = original_layout(content, msg)
@@ -541,7 +570,7 @@ def install(app):
             return self.send(200, path.read_bytes(), typ, {"Content-Disposition": "inline"})
         q = {k: v[-1] for k, v in parse_qs(parsed.query).items()}
         tab = q.get("tab", "")
-        if tab in ("settings", "photos", "publish", "guided") or (tab == "listing"):
+        if tab in ("settings", "photos", "publish", "guided"):
             try:
                 with app.closing(app.connect()) as c:
                     if tab == "settings":
@@ -587,5 +616,6 @@ def install(app):
     app.init = init
     app.mutate = mutate
     app.layout = new_layout
+    app.page = page
     app.Handler.do_GET = do_get
     app.Handler.do_POST = do_post
