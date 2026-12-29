@@ -552,6 +552,9 @@ def products_page(c,q,sort):
     out.append("</table></div>")
     return "".join(out)
 
+import publishing
+publishing.install(__import__(__name__))
+
 if __name__=="__main__":
     init()
     host=os.environ.get("HOST","127.0.0.1")
