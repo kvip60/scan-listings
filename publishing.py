@@ -555,7 +555,7 @@ def install(app):
         if (fields.get("token") or [""])[-1] != app.TOKEN or "confirm" not in fields:
             raise ValueError("Restore confirmation required.")
         data = next((f[2] for f in files if f[0] == "file"), b"")
-        if not data.startswith(b"SQLite format 3\\x00"):
+        if not data.startswith(b"SQLite format 3\x00"):
             raise ValueError("Not a SQLite database or supported ZIP backup.")
         with __import__("tempfile").TemporaryDirectory() as tmp:
             dbfile = Path(tmp) / "restore.sqlite"
