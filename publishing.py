@@ -358,6 +358,7 @@ def install(app):
                     "id": p["id"], "filename": p["filename"],
                     "original_name": p["original_name"],
                 })
+        selected.sort(key=lambda p: (int(d.get("photo_order_" + str(p["id"]), str(p["id"]))) if str(d.get("photo_order_" + str(p["id"]), str(p["id"]))).isdigit() else p["id"], p["id"]))
         body = app.render_listing(c, cat, items, day)
         comments_row = c.execute("SELECT comments FROM templates WHERE category=?", (cat,)).fetchone()
         comments = comments_row[0] if comments_row else ""
@@ -430,14 +431,16 @@ def install(app):
             controls.append('<option' + (' selected' if value == cfg.get("condition", "Used - Good") else '') + '>' + value + '</option>')
         controls.append('</select>')
         title_default = cfg.get("title_template", "{category} Computers for Sale")
-        title_default = title_default.replace("{category}", cat).replace("{date}", date.today().isoformat())
+        items, _ = app.snapshot(c, cat)
+        lowest_text = app.money(min(i["price"] for i in items)) if items and all(i["price"] is not None for i in items) else ""
+        title_default = title_default.replace("{category}", cat).replace("{date}", date.today().isoformat()).replace("{lowest_price}", lowest_text)
         controls.append('<label>Ad title</label><input name="title" value="' + app.esc(title_default) + '">')
         controls.append('<label>Tags</label><input name="tags" value="' + app.esc(cfg.get("tags", "")) + '">')
         controls.append('<h3>Photos for this advertisement</h3>')
         if photos:
             controls.append('<div class="photo-grid">')
             for photo in photos:
-                controls.append('<label class="photo-card"><input type="checkbox" name="photo_ids" value="' + str(photo["id"]) + '" checked><img src="/photos/' + quote(photo["filename"]) + '" alt="' + app.esc(photo["original_name"]) + '"><small>' + app.esc(photo["original_name"]) + '</small></label>')
+                controls.append('<label class="photo-card"><input type="checkbox" name="photo_ids" value="' + str(photo["id"]) + '" checked><img src="/photos/' + quote(photo["filename"]) + '" alt="' + app.esc(photo["original_name"]) + '"><small>' + app.esc(photo["original_name"]) + '</small><span>Order</span><input type="number" min="1" max="99" name="photo_order_' + str(photo["id"]) + '" value="' + str(len(controls)) + '"></label>')
             controls.append('</div>')
         else:
             controls.append('<p>No photos assigned. Add them in the Photo Library.</p>')
