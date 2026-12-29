@@ -125,9 +125,9 @@ def page(c,tab,cat,msg):
         out.append("<h1>Import CSV or TSV</h1><p>Paste CSV or TSV with headers Scan, Price, Description. Existing scans are updated. Quoted fields may contain commas.</p>"+form("csv",'<label>Choose CSV file</label><input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" onchange="this.files[0].text().then(t=>document.querySelector(\'[name=csv]\').value=t)"><label>Or paste CSV</label>'+area("csv","Scan,Price,Description\n",10),"Import products"))
     return "".join(out)
 def layout(content,msg,tab="weekly"):
-    publish_mode = tab in ("photos", "publish", "guided", "publishing_history")
+    publish_mode = tab in ("photos", "publish", "guided", "publishing_history", "kijiji_defaults")
     mode_label = "PUBLISH MODE" if publish_mode else "SCAN MODE"
-    menu_links = [("photos", "Photo Library"), ("publishing_history", "Publishing History"), ("settings#kijiji-defaults", "Kijiji Defaults")] if publish_mode else [("products", "Products"), ("templates", "Templates"), ("history", "History")]
+    menu_links = [("photos", "Photo Library"), ("publishing_history", "Publishing History"), ("kijiji_defaults", "Kijiji Defaults")] if publish_mode else [("products", "Products"), ("templates", "Templates"), ("history", "History")]
     header = ('<header class="app-header"><div class="topbar"><div class="mode-area"><strong class="mode-title">' + mode_label + '</strong><div class="mode-switch"><a href="/?tab=weekly" class="' + ('' if publish_mode else 'active') + '">Scan</a><a href="/?tab=publish" class="' + ('active' if publish_mode else '') + '">Publish</a></div></div><div class="header-actions"><button type="button" id="theme-toggle" title="Switch theme" aria-label="Switch theme" onclick="toggleTheme()"></button><a class="settings-link" href="/?tab=settings" title="Settings" aria-label="Settings">&#9881;</a></div></div><nav class="context-nav">' + ''.join('<a href="/?tab=' + k + '">' + v + '</a>' for k,v in menu_links) + '</nav></header>')
     return """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scan Listings</title>
     <link rel="manifest" href="/static/manifest.webmanifest">
@@ -170,9 +170,8 @@ def layout(content,msg,tab="weekly"):
     .context-nav a{font-size:14px;text-decoration:none;padding:3px 0}
     .context-nav a:hover{text-decoration:underline}
     .site-footer{width:100%;max-width:1500px;margin:0 auto;padding:12px 20px 18px;text-align:right}
-    .site-footer small{font-size:inherit}
     html[data-theme=dark] .app-header{background:#182b3e}
-    @media(max-width:600px){.app-header{padding:8px 12px}.topbar{gap:8px}.mode-area{gap:8px}.mode-title{font-size:12px}.mode-switch a{padding:6px 9px}.context-nav{gap:14px;overflow-x:auto;white-space:nowrap}.site-footer{padding:10px 12px;text-align:right}}
+    @media(max-width:600px){.app-header{padding:8px 12px}.topbar{gap:8px}.mode-area{gap:8px}.mode-title{font-size:12px}.mode-switch a{padding:6px 9px}.context-nav{gap:14px;padding:8px 0 0;overflow-x:auto;white-space:nowrap}.site-footer{padding:10px 12px;text-align:right}}
     dialog{max-width:min(95vw,520px);border:1px solid #506277;border-radius:10px;background:#1c2836;color:#e3eaf3}
     [hidden]{display:none!important}
     dialog video{width:100%;max-height:55vh;display:block}
