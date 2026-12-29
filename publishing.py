@@ -706,10 +706,10 @@ def install(app):
             return self.send(200, path.read_bytes(), typ, {"Content-Disposition": "inline"})
         q = {k: v[-1] for k, v in parse_qs(parsed.query).items()}
         tab = q.get("tab", "")
-        if tab in ("settings", "photos", "publish", "guided", "publishing_history"):
+        if tab in ("settings", "kijiji_defaults", "photos", "publish", "guided", "publishing_history"):
             try:
                 with app.closing(app.connect()) as c:
-                    if tab == "settings":
+                    if tab in ("settings", "kijiji_defaults"):
                         content = settings_page(c)
                     elif tab == "photos":
                         content = photos_page(c)
