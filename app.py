@@ -345,7 +345,7 @@ class Handler(BaseHTTPRequestHandler):
                             with closing(connect()) as dst: src.backup(dst)
                     target="/?tab=backup&msg=Database%20restored."
                 elif self.path=="/":
-                    d={k:v[-1] for k,v in parse_qs(raw.decode(),keep_blank_values=True).items()}
+                    d={k:(",".join(v) if k=="photo_ids" else v[-1]) for k,v in parse_qs(raw.decode(),keep_blank_values=True).items()}
                     if not secrets.compare_digest(d.get("token",""),TOKEN): raise ValueError("Invalid form token. Reload the page.")
                     with closing(connect()) as c, c: target=mutate(c,d)
                 else: raise ValueError("Unknown endpoint.")
