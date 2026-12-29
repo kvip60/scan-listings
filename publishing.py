@@ -62,6 +62,22 @@ def install(app):
             c.execute("ALTER TABLE " + table + " ADD COLUMN " + name + " " + declaration)
 
     def init():
+        # Preserve a byte-for-byte SQLite backup before the first publishing schema change.
+        migration_backup = app.ROOT / "listings.pre-publish-migration.sqlite"
+        if app.DB.exists() and not migration_backup.exists():
+            try:
+                with sqlite3.connect(app.DB) as check:
+                    has_listings = check.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='listings'"
+                    ).fetchone()
+                    has_new_column = has_listings and "title" in {
+                        row[1] for row in check.execute("PRAGMA table_info(listings)")
+                    }
+                if has_listings and not has_new_column:
+                    with app.closing(app.connect()) as source, sqlite3.connect(migration_backup) as target:
+                        source.backup(target)
+            except sqlite3.Error:
+                raise RuntimeError("Could not create the pre-migration database backup; migration was stopped.")
         original_init()
         with app.closing(app.connect()) as c, c:
             for name, decl in (
@@ -328,7 +344,10 @@ def install(app):
             raise ValueError("Ad title cannot be empty.")
         tags = d.get("tags", cfg.get("tags", "")).strip()
         selected_ids = []
-        for raw in d.get("photo_ids", []):
+        raw_ids = d.get("photo_ids", "")
+        if isinstance(raw_ids, str):
+            raw_ids = raw_ids.split(",")
+        for raw in raw_ids:
             if str(raw).isdigit():
                 selected_ids.append(int(raw))
         selected = []
