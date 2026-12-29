@@ -202,7 +202,7 @@ def install(app):
                            (' selected' if g.get(key, "Business" if key=="sold_by" else "N") == opt else '') +
                            '>' + opt + '</option>')
             out.append('</select>')
-        out.append('<h2>Advertisement defaults by category</h2>')
+        out.append('<h2 id="kijiji-defaults">Advertisement defaults by category</h2>')
         for cat in app.CATS:
             cfg = category_defaults(c, cat)
             out.append('<section><h3>' + app.esc(cat) + '</h3>')
@@ -219,6 +219,9 @@ def install(app):
             out.append('</section>')
         out.append('<p>Title template placeholders: {category}, {date}, {lowest_price}. Price is calculated as the lowest product price in the ad.</p>')
         out.append('<button>Save settings</button></form>')
+        out.append('<h2>Data Management</h2><div id="data-management">')
+        out.append('<section><h3>CSV Import</h3>' + original_page(c, "import", "", "") + '</section>')
+        out.append('<section><h3>Backup and Restore</h3>' + original_page(c, "backup", "", "") + '</section></div>')
         out.append('<h2>System paths</h2><p>Database: <code>' + app.esc(app.DB) +
                    '</code><br>Photo storage: <code>' + app.esc(app.PHOTOS_DIR) +
                    '</code><br>These paths are controlled by Docker environment variables and mounts.</p>')
@@ -325,7 +328,7 @@ def install(app):
         return "".join(out)
 
     def publish_page(c):
-        out = ['<h1>Publish mode</h1><p>Review approved advertisement snapshots and complete each Kijiji listing manually. Publishing is guided; this app does not submit listings to Kijiji.</p>']
+        out = ['<h1>Ready to Publish</h1><p>Review approved advertisement snapshots and complete each Kijiji listing manually. Publishing is guided; this app does not submit listings to Kijiji.</p>']
         out.append('<p><a target="_blank" rel="noopener" href="https://www.kijiji.ca/p-post-ad.html">Open Kijiji in a new tab</a></p>')
         rows = c.execute("""SELECT l.id,l.day,l.category,l.title,p.status,p.kijiji_url,p.updated_at
             FROM listings l LEFT JOIN publish_progress p ON p.listing_id=l.id
@@ -342,6 +345,22 @@ def install(app):
                 out.append('<p><a target="_blank" rel="noopener" href="' +
                            app.esc(r["kijiji_url"]) + '">Open saved Kijiji listing</a></p>')
             out.append('<a href="/?tab=guided&amp;id=' + str(r["id"]) + '">Open guided publishing workspace</a></section>')
+        return "".join(out)
+
+    def publishing_history_page(c):
+        out = ['<h1>Publishing History</h1><p>Advertisements confirmed as published on Kijiji.</p>']
+        rows = c.execute("""SELECT l.id,l.day,l.category,l.title,p.kijiji_url,p.published_at
+            FROM listings l JOIN publish_progress p ON p.listing_id=l.id
+            WHERE p.status='published' ORDER BY p.published_at DESC,l.id DESC""").fetchall()
+        if not rows:
+            out.append('<p>No published advertisements have been recorded yet.</p>')
+        for r in rows:
+            out.append('<section><h2>' + app.esc(r["category"]) + ' · ' + app.esc(r["day"]) + '</h2>')
+            out.append('<p><strong>' + app.esc(r["title"] or "Saved advertisement") + '</strong></p>')
+            out.append('<p>Published: ' + app.esc(r["published_at"] or "Date not recorded") + '</p>')
+            if r["kijiji_url"]:
+                out.append('<p><a target="_blank" rel="noopener" href="' + app.esc(r["kijiji_url"]) + '">Open Kijiji listing</a></p>')
+            out.append('<a href="/?tab=guided&amp;id=' + str(r["id"]) + '">View saved ad and progress</a></section>')
         return "".join(out)
 
     def guided_page(c, listing_id):
@@ -529,27 +548,14 @@ def install(app):
         content = content.replace(marker, ''.join(controls) + marker.replace('Save dated listing', 'Approve and save advertisement'))
         return content
 
-    def new_layout(content, msg):
-        base = original_layout(content, msg)
+    def new_layout(content, msg, tab="weekly"):
+        base = original_layout(content, msg, tab)
         photo_form = '<form method="post" action="/photo-upload" enctype="multipart/form-data">'
         base = base.replace(photo_form, photo_form + '<input type="hidden" name="token" value="' + app.TOKEN + '">')
         if 'tab=backup' in content or 'Restore database' in content:
             base = base.replace('accept=".sqlite,.db"', 'accept=".sqlite,.db,.zip"')
             base = base.replace('Download database backup', 'Download full database and photo backup')
             base = base.replace('This replaces all current data.', 'Restore a previous SQLite backup or a full ZIP backup containing the database and photos. This replaces current database data.')
-        start = base.find("<nav>")
-        end = base.find("</nav>", start)
-        nav = (
-            '<nav><strong class="nav-label">SCAN MODE</strong>'
-            '<a href="/?tab=weekly">Weekly scans</a><a href="/?tab=products">Products</a>'
-            '<a href="/?tab=templates">Templates</a><a href="/?tab=history">History</a>'
-            '<a href="/?tab=import">CSV import</a><a href="/?tab=backup">Backup</a>'
-            '<strong class="nav-label">PUBLISH MODE</strong><a href="/?tab=settings">Settings</a>'
-            '<a href="/?tab=photos">Photo library</a><a href="/?tab=publish">Publish ads</a>'
-            '<button type="button" id="theme-toggle" onclick="toggleTheme()"></button></nav>'
-        )
-        if start >= 0 and end >= 0:
-            base = base[:start] + nav + base[end + len("</nav>"):]
         base = base.replace("main{max-width:1000px", "main{max-width:1500px")
         base = base.replace("</style>", """
         .nav-label{color:#9fc5df;font-size:12px;align-self:center;letter-spacing:.06em}
@@ -700,7 +706,7 @@ def install(app):
             return self.send(200, path.read_bytes(), typ, {"Content-Disposition": "inline"})
         q = {k: v[-1] for k, v in parse_qs(parsed.query).items()}
         tab = q.get("tab", "")
-        if tab in ("settings", "photos", "publish", "guided"):
+        if tab in ("settings", "photos", "publish", "guided", "publishing_history"):
             try:
                 with app.closing(app.connect()) as c:
                     if tab == "settings":
@@ -709,13 +715,15 @@ def install(app):
                         content = photos_page(c)
                     elif tab == "publish":
                         content = publish_page(c)
+                    elif tab == "publishing_history":
+                        content = publishing_history_page(c)
                     else:
                         content = guided_page(c, int(q.get("id", "0")))
                 msg = q.get("msg", "")
-                return self.send(200, app.secured(new_layout(content, msg)).encode())
+                return self.send(200, app.secured(new_layout(content, msg, tab)).encode())
             except Exception as e:
                 return self.send(400, new_layout("<h1>Unable to open page</h1><p>" +
-                                                  app.esc(e) + "</p>", "").encode())
+                                                  app.esc(e) + "</p>", "", tab).encode())
         return original_get(self)
 
     def do_post(self):
@@ -741,7 +749,7 @@ def install(app):
                 self.end_headers()
             except Exception as e:
                 self.send(400, new_layout("<h1>Could not complete request</h1><p>" +
-                                          app.esc(e) + "</p>", "").encode())
+                                          app.esc(e) + "</p>", "", "photos" if self.path == "/photo-upload" else "settings").encode())
             return
         return original_post(self)
 
