@@ -550,6 +550,26 @@ def install(app):
             "Content-Disposition": 'attachment; filename="scan-listings-backup-' +
                                   date.today().isoformat() + '.zip"'})
 
+    def restore_legacy_sqlite(handler, raw):
+        fields, files = parse_multipart(raw, handler.headers.get("Content-Type", ""))
+        if (fields.get("token") or [""])[-1] != app.TOKEN or "confirm" not in fields:
+            raise ValueError("Restore confirmation required.")
+        data = next((f[2] for f in files if f[0] == "file"), b"")
+        if not data.startswith(b"SQLite format 3\\x00"):
+            raise ValueError("Not a SQLite database or supported ZIP backup.")
+        with __import__("tempfile").TemporaryDirectory() as tmp:
+            dbfile = Path(tmp) / "restore.sqlite"
+            dbfile.write_bytes(data)
+            with sqlite3.connect(dbfile) as src:
+                if src.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                    raise ValueError("Database integrity check failed.")
+                for table in ("products", "templates", "listings", "drafts"):
+                    src.execute("SELECT * FROM " + table + " LIMIT 1")
+                with app.closing(app.connect()) as dst:
+                    src.backup(dst)
+        app.init()
+        return True
+
     def restore_zip(handler, raw):
         fields, files = parse_multipart(raw, handler.headers.get("Content-Type", ""))
         if (fields.get("token") or [""])[-1] != app.TOKEN or "confirm" not in fields:
@@ -631,9 +651,11 @@ def install(app):
                     target = "/?tab=photos&msg=" + quote(str(count) + " photo(s) uploaded.")
                 else:
                     if restore_zip(self, raw):
+                        app.init()
                         target = "/?tab=backup&msg=" + quote("Database and photo backup restored.")
                     else:
-                        return original_post(self)
+                        restore_legacy_sqlite(self, raw)
+                        target = "/?tab=backup&msg=" + quote("Database restored.")
                 self.send_response(303)
                 self.send_header("Location", target)
                 self.end_headers()
