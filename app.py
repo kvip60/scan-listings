@@ -166,6 +166,7 @@ def layout(content,msg,tab="weekly"):
     .mode-switch a.active{background:#fff;color:#17324d}
     .header-actions{margin-left:auto}
     .header-actions button,.settings-link{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;background:transparent;border:1px solid #7891a7;border-radius:7px;color:#fff;text-decoration:none;font-size:21px}
+    .header-actions .header-install{display:inline-flex;align-items:center;justify-content:center;height:36px;margin:0;padding:0 11px;background:transparent;border:1px solid #7891a7;border-radius:7px;color:#fff;font-size:13px;white-space:nowrap}
     .context-nav{margin-top:8px;padding-top:8px;border-top:1px solid #49647d;gap:20px}
     .context-nav a{font-size:14px;text-decoration:none;padding:3px 0}
     .context-nav a:hover{text-decoration:underline}
@@ -180,6 +181,8 @@ def layout(content,msg,tab="weekly"):
     .camera-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
     .camera-controls input[type=range]{width:120px}
     .photo-button{background:#17648a;color:white;padding:10px 16px;border-radius:6px;cursor:pointer;margin:0}
+    .scan-camera-button{display:none}
+    @media(max-width:768px) and (pointer:coarse){.scan-camera-button{display:inline-block}}
     @media(max-width:600px){main{padding:12px}nav{gap:10px;padding:12px}section{padding:12px}button{min-height:42px}textarea{font-size:16px}}
     </style></head><body>"""+header+"<main>"+(f'<p class="notice">{esc(msg)}</p>' if msg else "")+content+"""</main><footer class="site-footer"><small>Font: <a href="https://int10h.org/oldschool-pc-fonts/">The Ultimate Oldschool PC Font Pack</a> · <a href="/static/Flexi-LICENSE.TXT">CC BY-SA 4.0 license</a></small></footer><script>
     function updateThemeButton(){let b=document.getElementById("theme-toggle");if(b){let dark=document.documentElement.dataset.theme==="dark";b.textContent=dark?"☀":"☾";b.title=dark?"Switch to light mode":"Switch to dark mode";b.setAttribute("aria-label",b.title);b.setAttribute("aria-pressed",String(dark))}}
