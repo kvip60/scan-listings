@@ -227,12 +227,92 @@ def install(app):
     def photos_page(c):
         out = ['<h1>Photo library</h1><p>Upload reusable category photos. Files are stored on persistent server storage and can be reused for weekly renewals.</p>']
         out.append('<section><h2>Upload photos</h2><form method="post" action="/photo-upload" enctype="multipart/form-data">')
-        out.append('<label>Image files (JPEG, PNG or WebP; up to 15 MB each)</label><input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple required>')
+        out.append('''<label for="photo-files">Image files (JPEG, PNG or WebP; up to 15 MB each)</label>
+<div id="photo-dropzone" class="upload-dropzone" tabindex="0" role="button" aria-controls="photo-files" aria-label="Choose or drop image files">
+  <strong>Drop images here</strong><span>or click to browse · multiple files supported</span>
+  <input id="photo-files" class="upload-file-input" type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple required>
+</div>
+<p id="photo-upload-feedback" class="upload-feedback" aria-live="polite">No files selected.</p>
+<div id="photo-previews" class="photo-preview-grid" aria-live="polite"></div>''')
         out.append('<label>Assign to categories</label><div class="check-grid">')
         for cat in app.CATS:
             out.append('<label class="check"><input type="checkbox" name="categories" value="' +
                        app.esc(cat) + '"> ' + app.esc(cat) + '</label>')
-        out.append('</div><button>Upload selected photos</button></form></section>')
+        out.append('</div><button id="photo-upload-submit">Upload selected photos</button></form></section>')
+        out.append("""
+<style>
+.upload-dropzone{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:112px;margin:10px 0;padding:18px;border:2px dashed var(--border,#888);border-radius:10px;text-align:center;cursor:pointer;background:var(--panel,#f7f7f7)}
+.upload-dropzone strong{font-size:1.05rem}.upload-dropzone span,.upload-feedback{font-size:.9rem;opacity:.8}
+.upload-dropzone.is-dragging{border-color:var(--accent,#2878c8);background:var(--accent-bg,#eaf3ff)}
+.upload-file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.photo-preview-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0 18px}
+.photo-preview{min-width:0;border:1px solid var(--border,#ccc);border-radius:8px;padding:8px;background:var(--panel,#fff)}
+.photo-preview img{display:block;width:100%;height:112px;object-fit:contain;border-radius:5px;background:#eee}
+.photo-preview strong{display:block;margin-top:6px;font-size:.85rem;overflow-wrap:anywhere}
+.photo-preview small{display:block;opacity:.75}.photo-preview button{margin-top:7px}
+@media(max-width:600px){.photo-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<script>
+(()=>{
+ const form=document.querySelector('form[action="/photo-upload"]');
+ if(!form)return;
+ const input=document.getElementById('photo-files');
+ const zone=document.getElementById('photo-dropzone');
+ const previews=document.getElementById('photo-previews');
+ const feedback=document.getElementById('photo-upload-feedback');
+ const submit=document.getElementById('photo-upload-submit');
+ const maxBytes=15*1024*1024;
+ const allowed=new Set(['image/jpeg','image/png','image/webp']);
+ let files=[];
+ let urls=[];
+ const sizeText=n=>n<1024*1024?(n/1024).toFixed(0)+' KB':(n/1024/1024).toFixed(1)+' MB';
+ function syncInput(){
+   const transfer=new DataTransfer();
+   files.forEach(file=>transfer.items.add(file));
+   input.files=transfer.files;
+ }
+ function render(){
+   urls.forEach(url=>URL.revokeObjectURL(url));urls=[];
+   previews.replaceChildren();
+   files.forEach((file,index)=>{
+     const url=URL.createObjectURL(file);urls.push(url);
+     const card=document.createElement('div');card.className='photo-preview';
+     const img=document.createElement('img');img.src=url;img.alt='Preview of '+file.name;
+     const name=document.createElement('strong');name.textContent=file.name;
+     const size=document.createElement('small');size.textContent=sizeText(file.size);
+     const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';
+     remove.setAttribute('aria-label','Remove '+file.name);
+     remove.addEventListener('click',()=>{files.splice(index,1);syncInput();render();});
+     card.append(img,name,size,remove);previews.append(card);
+   });
+   feedback.textContent=files.length?files.length+' image(s) selected · '+sizeText(files.reduce((n,f)=>n+f.size,0))+' total.':'No files selected.';
+   input.required=files.length===0;
+   submit.disabled=files.length===0;
+ }
+ function addFiles(list){
+   const rejected=[];
+   for(const file of Array.from(list)){
+     if(!allowed.has(file.type)||! /\.(jpe?g|png|webp)$/i.test(file.name)){rejected.push(file.name+' (unsupported type)');continue;}
+     if(file.size>maxBytes){rejected.push(file.name+' (over 15 MB)');continue;}
+     if(!files.some(f=>f.name===file.name&&f.size===file.size&&f.lastModified===file.lastModified))files.push(file);
+   }
+   syncInput();render();
+   if(rejected.length)feedback.textContent+=' Rejected: '+rejected.join(', ')+'.';
+ }
+ input.addEventListener('change',()=>addFiles(input.files));
+ zone.addEventListener('click',e=>{if(e.target!==input)input.click();});
+ zone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click();}});
+ ['dragenter','dragover'].forEach(type=>zone.addEventListener(type,e=>{e.preventDefault();zone.classList.add('is-dragging');}));
+ ['dragleave','drop'].forEach(type=>zone.addEventListener(type,e=>{e.preventDefault();zone.classList.remove('is-dragging');}));
+ zone.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+ form.addEventListener('submit',e=>{
+   syncInput();
+   if(!files.length){e.preventDefault();feedback.textContent='Choose at least one image before uploading.';return;}
+   submit.disabled=true;submit.textContent='Uploading…';
+ });
+ render();
+})();
+</script>""")
         for cat in app.CATS:
             photos = get_photos(c, cat)
             out.append('<section><h2>' + app.esc(cat) + '</h2>')
