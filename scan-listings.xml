@@ -8,11 +8,14 @@
   <Privileged>false</Privileged>
   <Project>https://github.com/kvip60/scan-listings</Project>
   <Support>https://github.com/kvip60/scan-listings/issues</Support>
-  <Overview>Weekly computer listing preparation. Persistent SQLite data and PWA support.</Overview>
+  <Overview>Weekly computer listing preparation with guided Kijiji publishing and reusable category photo storage.</Overview>
   <Category>Tools:Utilities</Category>
   <WebUI>https://listings.wcpnetwork.org/</WebUI>
   <Icon>https://listings.wcpnetwork.org/static/icon-192.png</Icon>
   <ExtraParams>--restart unless-stopped -p 10.10.1.4:8095:8080</ExtraParams>
   <PostArgs/>
-  <Config Name="Database storage" Target="/data" Default="/mnt/user/appdata/scan-listings/data" Mode="rw" Type="Path" Display="always" Required="true" Mask="false" Description="Persistent SQLite database, drafts and templates.">/mnt/user/appdata/scan-listings/data</Config>
+  <Config Name="Database storage" Target="/data" Default="/mnt/user/appdata/scan-listings/data" Mode="rw" Type="Path" Display="always" Required="true" Mask="false" Description="Persistent SQLite database, drafts, templates and settings.">/mnt/user/appdata/scan-listings/data</Config>
+  <Config Name="Photo storage" Target="/photos" Default="/mnt/user/appdata/scan-listings/photos" Mode="rw" Type="Path" Display="always" Required="true" Mask="false" Description="Reusable advertisement photo library. Back up this folder with the database.">/mnt/user/appdata/scan-listings/photos</Config>
+  <Config Name="Timezone" Target="TZ" Default="America/Toronto" Mode="" Type="Variable" Display="always" Required="true" Mask="false" Description="Application timezone.">America/Toronto</Config>
+  <Config Name="Maximum request size (bytes)" Target="MAX_REQUEST_BYTES" Default="33554432" Mode="" Type="Variable" Display="advanced" Required="true" Mask="false" Description="Maximum upload request size.">33554432</Config>
 </Container>
