@@ -391,7 +391,9 @@ def install(app):
             for i, cat in enumerate(app.CATS):
                 cfg = category_defaults(c, cat)
                 for key, _ in CATEGORY_FIELDS:
-                    cfg[key] = d.get("cat_" + str(i) + "_" + key, "").strip()
+                    field_name = "cat_" + str(i) + "_" + key
+                    if field_name in d:
+                        cfg[key] = d[field_name].strip()
                 if cfg["condition"] not in CONDITIONS:
                     raise ValueError("Invalid condition for " + cat + ".")
                 save_setting(c, "category:" + cat, cfg)
