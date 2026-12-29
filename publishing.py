@@ -448,6 +448,12 @@ def install(app):
 
     def new_layout(content, msg):
         base = original_layout(content, msg)
+        photo_form = '<form method="post" action="/photo-upload" enctype="multipart/form-data">'
+        base = base.replace(photo_form, photo_form + '<input type="hidden" name="token" value="' + app.TOKEN + '">')
+        if 'tab=backup' in content or 'Restore database' in content:
+            base = base.replace('accept=".sqlite,.db"', 'accept=".sqlite,.db,.zip"')
+            base = base.replace('Download database backup', 'Download full database and photo backup')
+            base = base.replace('This replaces all current data.', 'Restore a previous SQLite backup or a full ZIP backup containing the database and photos. This replaces current database data.')
         start = base.find("<nav>")
         end = base.find("</nav>", start)
         nav = (
