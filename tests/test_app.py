@@ -78,4 +78,35 @@ class ScanListingsTests(unittest.TestCase):
             self.assertEqual(progress["status"],"published")
             self.assertEqual(progress["kijiji_url"],"https://www.kijiji.ca/v-example")
 
+    def test_gaming_computer_flag_routes_laptops_and_desktops(self):
+        laptop="TEST-GAMING-LAPTOP-001"
+        desktop="TEST-GAMING-DESKTOP-001"
+        regular="TEST-REGULAR-LAPTOP-001"
+        with app.closing(app.connect()) as c, c:
+            for scan,flag in ((laptop,"1"),(desktop,"1"),(regular,"0")):
+                app.save_structured(c,{"p_scan":scan,"p_price":"499.99","p_Manufacturer":"Test",
+                                       "p_Model":scan,"p_description":"Test computer","p_manual":"1",
+                                       "p_is_gaming_computer":flag})
+            c.execute("INSERT OR REPLACE INTO drafts(category,scans) VALUES(?,?)",
+                      ("Refurbished Laptops",__import__("json").dumps([laptop,regular])))
+            c.execute("INSERT OR REPLACE INTO drafts(category,scans) VALUES(?,?)",
+                      ("New/Open Box Desktops",__import__("json").dumps([desktop])))
+            c.execute("INSERT OR REPLACE INTO drafts(category,scans) VALUES(?,?)",
+                      ("Gaming Computers",__import__("json").dumps([])))
+            laptop_items,_=app.snapshot(c,"Refurbished Laptops")
+            gaming_items,_=app.snapshot(c,"Gaming Computers")
+            self.assertEqual({i["scan"] for i in laptop_items},{laptop,regular})
+            self.assertEqual({i["scan"] for i in gaming_items},{laptop,desktop})
+            body=app.render_listing(c,"Gaming Computers",gaming_items,"2026-12-29")
+            self.assertIn("GAMING LAPTOPS\n===================",body)
+            self.assertIn("GAMING DESKTOPS\n===================",body)
+            self.assertIn("TEST-GAMING-LAPTOP-001",body)
+            self.assertIn("TEST-GAMING-DESKTOP-001",body)
+            self.assertNotIn("TEST-REGULAR-LAPTOP-001",body)
+
+    def test_gaming_checkbox_is_present_in_product_editor(self):
+        html=app.field_editor(None,"p_",fields={"IsGamingComputer":True})
+        self.assertIn("Is a Gaming Computer",html)
+        self.assertIn('name="p_is_gaming_computer"',html)
+
 if __name__=="__main__": unittest.main()
