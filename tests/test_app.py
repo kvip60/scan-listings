@@ -85,7 +85,7 @@ class ScanListingsTests(unittest.TestCase):
         with app.closing(app.connect()) as c, c:
             for scan,flag in ((laptop,"1"),(desktop,"1"),(regular,"0")):
                 app.save_structured(c,{"p_scan":scan,"p_price":"499.99","p_Manufacturer":"Test",
-                                       "p_Model":scan,"p_description":"Test computer","p_manual":"1",
+                                       "p_Model":scan,"p_description":scan,"p_manual":"1",
                                        "p_is_gaming_computer":flag},"p_")
             c.execute("INSERT OR REPLACE INTO drafts(category,scans) VALUES(?,?)",
                       ("Refurbished Laptops",__import__("json").dumps([laptop,regular])))
@@ -111,7 +111,7 @@ class ScanListingsTests(unittest.TestCase):
         with app.closing(app.connect()) as c, c:
             scan="TEST-GAMING-EDIT-001"
             app.save_structured(c,{"p_scan":scan,"p_price":"499.99","p_description":"Gaming computer",
-                                   "p_manual":"1","p_is_gaming_computer":"1"})
+                                   "p_manual":"1","p_is_gaming_computer":"1"},"p_")
             edit_html=app.enhanced_product(c,scan,"Refurbished Laptops")
             self.assertIn('name="p_is_gaming_computer" value="1" checked',edit_html)
 
